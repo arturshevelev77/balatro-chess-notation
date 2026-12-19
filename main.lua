@@ -202,29 +202,10 @@ local function style_summary(log)
   return lines, screen
 end
 
--- экран итога: показывается после поражения или победы
-local RESULT = nil
-local function draw_result()
-  if not RESULT then return end
-  local t = love.timer.getTime() - RESULT.t0
-  if t > 8 then RESULT = nil return end
-  local W, H = love.graphics.getDimensions()
-  local a = math.min(1, t / 0.4, (8 - t) / 0.8)
-  love.graphics.push()
-  love.graphics.origin()
-  love.graphics.setFont(FONT)
-  love.graphics.setColor(0, 0, 0, 0.55 * a)
-  love.graphics.rectangle('fill', W * 0.5 - 330, H * 0.2 - 30, 660, 150, 8, 8)
-  love.graphics.setColor(1, 0.9, 0.4, a)
-  love.graphics.printf(RESULT.text, W * 0.5 - 300, H * 0.2, 600, 'center')
-  love.graphics.pop()
-end
-
 local orig_draw = love.draw
 love.draw = function(...)
   if orig_draw then orig_draw(...) end
   pcall(draw_badge)
-  pcall(draw_result)
 end
 
 -- ===== Журнал и хуки =====
@@ -469,14 +450,81 @@ end
 
 
 -- ===== Конец партии: стиль по сравнению с чемпионами =====
+local PENDING = nil   -- данные панели стиля для ближайшего окна итога
+
+local function style_data(log)
+  local res, n = style_match(log)
+  if not res then return nil end
+  local top = res[1]
+  return {
+    title = T('champ.title'),
+    like = string.format(T('champ.like'), top.name, top.pct),
+    key = top.key,
+    top = { res[2], res[3] },
+  }
+end
+
 local function finish_run()
   local g = G.CHESS
   if not g or g.result_shown then return end
   g.result_shown = true
-  local lines, screen = style_summary(g.log)
+  local lines = style_summary(g.log)
   pcall(review, lines)
-  RESULT = { text = screen, t0 = love.timer.getTime() }
-  if CFG.debug then print('[chess] style: ' .. screen:gsub('\n', ' | ')) end
+  PENDING = style_data(g.log) or { title = T('champ.title'), like = T('champ.few') }
+end
+
+-- строка текста, разбитая по словам на строки не длиннее maxlen
+local function split_text(text, maxlen)
+  local out, cur = {}, ''
+  for word in tostring(text):gmatch('%S+') do
+    if #cur + #word + 1 > maxlen and cur ~= '' then
+      out[#out + 1] = cur
+      cur = word
+    else
+      cur = (cur == '') and word or (cur .. ' ' .. word)
+    end
+  end
+  if cur ~= '' then out[#out + 1] = cur end
+  return out
+end
+
+-- панель стиля для меню победы/проигрыша (в стиле блоков статистики Balatro)
+local function text_row(txt, scale, colour)
+  return { n = G.UIT.R, config = { align = 'cm' },
+    nodes = { { n = G.UIT.T, config = { text = txt, scale = scale, colour = colour, shadow = true } } } }
+end
+
+local function style_panel(d)
+  local rows = {}
+  rows[#rows + 1] = text_row(d.title, 0.45, G.C.EDITION)
+  rows[#rows + 1] = text_row(d.like, 0.38, G.C.UI.TEXT_LIGHT)
+  if d.key then
+    for _, line in ipairs(split_text(T('champ.' .. d.key), 48)) do
+      rows[#rows + 1] = text_row(line, 0.3, G.C.UI.TEXT_LIGHT)
+    end
+  end
+  if d.top and d.top[1] then
+    rows[#rows + 1] = text_row(T('champ.top'), 0.3, G.C.EDITION)
+    for _, e in ipairs(d.top) do
+      rows[#rows + 1] = text_row(e.name .. ' — ' .. e.pct .. '%', 0.3, G.C.UI.TEXT_LIGHT)
+    end
+  end
+  return { n = G.UIT.R, config = { align = 'cm', padding = 0.12, r = 0.1, colour = G.C.BLACK, emboss = 0.05 },
+    nodes = { { n = G.UIT.C, config = { align = 'cm', padding = 0.04 }, nodes = rows } } }
+end
+
+-- вставляем панель в список строк меню победы/проигрыша (перед кнопкой «бесконечный режим»)
+local orig_generic = create_UIBox_generic_options
+if orig_generic then
+  create_UIBox_generic_options = function(args)
+    if PENDING and args and args.contents then
+      local d = PENDING
+      PENDING = nil
+      local ok, row = pcall(style_panel, d)
+      if ok and row then table.insert(args.contents, #args.contents, row) end
+    end
+    return orig_generic(args)
+  end
 end
 
 local orig_go = create_UIBox_game_over
