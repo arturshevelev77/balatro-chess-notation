@@ -1,5 +1,7 @@
 # Chess Notation for Balatro
 
+<p align="center"><img src="docs/banner.jpg" alt="Chess Notation banner" width="720"></p>
+
 Shows every move in Balatro with a chess.com-style classification: Grandmaster, Brilliant,
 Great, Tricky, Best, Excellent, Good, Book, 50/50, Only move, Inaccuracy, Mistake,
 Missed chance, Blunder. Each badge comes with pixel-art, screen effects and sounds, and
