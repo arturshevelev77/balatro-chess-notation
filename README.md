@@ -41,6 +41,11 @@ The result is shown on screen and written to `chess_review.txt`. The comparison 
 you attack, play precisely, play it safe, take risks, play large hands and use the shop. It is a
 playful heuristic, not a real analysis of style.
 
+## Run history
+
+Each finished run (win or loss) adds one line to `chess_history.txt` in the save folder:
+date, ante, result, number of moves and the closest champion.
+
 ## How moves are rated
 
 Every played hand is compared against all possible hands from the current hand (1 to 5 cards).

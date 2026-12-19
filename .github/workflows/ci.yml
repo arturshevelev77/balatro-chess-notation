@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 (same language version as LÖVE/LuaJIT)
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Syntax-check Lua files
+        run: |
+          for f in main.lua i18n.lua config.lua; do
+            lua5.1 -e "assert(loadfile('$f'))" && echo "ok $f"
+          done
+
+      - name: Validate manifest
+        run: python3 -c "import json,sys; m=json.load(open('manifest.json')); req=['id','name','author','description','prefix','main_file','version']; missing=[k for k in req if k not in m]; sys.exit(('missing: %s' % missing) if missing else 0)"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Analyzer tests
+        run: |
+          pip install pillow
+          python3 -m unittest discover -s tools -p "test_*.py" -v

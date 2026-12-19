@@ -470,6 +470,17 @@ local function finish_run()
   g.result_shown = true
   local lines = style_summary(g.log)
   pcall(review, lines)
+  -- история всех партий: одна строка на партию, файл сохраняется между запусками
+  pcall(function()
+    local res = style_match(g.log)
+    local champ = res and res[1].name or '-'
+    local ante = (G.GAME.round_resets and G.GAME.round_resets.ante) or 0
+    local result = G.GAME.won and 'win' or 'loss'
+    local line = os.date('%Y-%m-%d %H:%M') .. ' | ante ' .. ante .. ' | ' .. result
+      .. ' | moves ' .. g.ply .. ' | ' .. champ
+    local old_hist = love.filesystem.read('chess_history.txt') or ''
+    love.filesystem.write('chess_history.txt', old_hist .. line .. '\n')
+  end)
   PENDING = style_data(g.log) or { title = T('champ.title'), like = T('champ.few') }
 end
 
