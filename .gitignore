@@ -1,0 +1,10 @@
+# Ресурсы Balatro: не публикуем. Скопируйте из папки игры (см. README).
+assets/font.ttf
+assets/sounds/
+# Служебные файлы игры и анализа
+state_*.json
+chess_review.txt
+chess_mod_loaded.txt
+*_analysis.json
+tools/__pycache__/
+*.bak

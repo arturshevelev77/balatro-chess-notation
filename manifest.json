@@ -1,0 +1,11 @@
+{
+  "id": "chessnotation",
+  "name": "Chess Notation",
+  "prefix": "chessnotation",
+  "version": "1.1.0",
+  "author": [
+    "user"
+  ],
+  "main_file": "main.lua",
+  "description": "Chess.com-style move classification for Balatro: badges, effects, sounds, and a game review file. Languages: en, ru, de, es, fr."
+}
