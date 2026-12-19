@@ -31,6 +31,14 @@ Requires [Lovely](https://github.com/ethangreen-dev/lovely-injector) and
 | `side` | `left`, `center`, `right` | where the badge appears |
 | `debug` | `true` / `false` | write `state_*.json` and log files for the analyzer |
 
+## Playing style
+
+When a run ends (win or loss), the mod compares your moves with ten famous chess players
+(Tal, Karpov, Kasparov, Capablanca, Fischer, Carlsen, Petrosian, Alekhine, Botvinnik, Morphy).
+The result is shown on screen and written to `chess_review.txt`. The comparison looks at how often
+you attack, play precisely, play it safe, take risks, play large hands and use the shop. It is a
+playful heuristic, not a real analysis of style.
+
 ## How moves are rated
 
 Every played hand is compared against all possible hands from the current hand (1 to 5 cards).

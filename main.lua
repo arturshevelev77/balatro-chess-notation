@@ -138,10 +138,93 @@ local function draw_badge()
   love.graphics.pop()
 end
 
+-- ===== Стиль партии: сравнение с шахматными чемпионами =====
+-- Признаки: attack, precision, solid, risk, big (крупные руки), econ (покупки/пропуски).
+local CHAMPS = {
+  { key = 'tal',        name = 'Mikhail Tal',        v = { 0.9, 0.4, 0.1, 0.8, 0.5, 0.4 } },
+  { key = 'karpov',     name = 'Anatoly Karpov',     v = { 0.2, 0.9, 0.9, 0.1, 0.3, 0.7 } },
+  { key = 'kasparov',   name = 'Garry Kasparov',     v = { 0.8, 0.7, 0.4, 0.5, 0.6, 0.4 } },
+  { key = 'capablanca', name = 'Jose Raul Capablanca', v = { 0.2, 0.8, 0.8, 0.1, 0.2, 0.3 } },
+  { key = 'fischer',    name = 'Bobby Fischer',      v = { 0.6, 0.9, 0.5, 0.2, 0.4, 0.3 } },
+  { key = 'carlsen',    name = 'Magnus Carlsen',     v = { 0.4, 0.8, 0.6, 0.3, 0.3, 0.5 } },
+  { key = 'petrosian',  name = 'Tigran Petrosian',   v = { 0.1, 0.7, 0.9, 0.1, 0.1, 0.6 } },
+  { key = 'alekhine',   name = 'Alexander Alekhine', v = { 0.9, 0.5, 0.2, 0.6, 0.7, 0.3 } },
+  { key = 'botvinnik',  name = 'Mikhail Botvinnik',  v = { 0.4, 0.9, 0.6, 0.2, 0.3, 0.5 } },
+  { key = 'morphy',     name = 'Paul Morphy',        v = { 0.9, 0.6, 0.4, 0.5, 0.8, 0.2 } },
+}
+
+local function style_features(log)
+  local c = { attack = 0, precision = 0, solid = 0, risk = 0, big = 0, econ = 0 }
+  local n = #log
+  for _, m in ipairs(log) do
+    local k, txt = m.cls, m.text or ''
+    if k == 'gm' or k == 'brilliant' or k == 'sly' then c.attack = c.attack + 1
+    elseif k == 'best' or k == 'excellent' or k == 'great' or k == 'good' then c.precision = c.precision + 1
+    elseif k == 'book' or k == 'forced' then c.solid = c.solid + 1
+    elseif k == 'fifty' or k == 'inaccuracy' or k == 'mistake' or k == 'missed' or k == 'blunder' then c.risk = c.risk + 1 end
+    if txt:find('Flush') or txt:find('Straight') or txt:find('Full House') or txt:find('Four') or txt:find('Five') then
+      c.big = c.big + 1
+    end
+    if txt:find('^[NQBKPR%?][%-x]') or txt:find('skip') or txt:find('пропуск') or txt:find('reroll') or txt:find('реролл') then
+      c.econ = c.econ + 1
+    end
+  end
+  if n == 0 then return nil, 0 end
+  return { c.attack / n, c.precision / n, c.solid / n, c.risk / n, c.big / n, c.econ / n }, n
+end
+
+-- ближайшие чемпионы по расстоянию в пространстве признаков
+local function style_match(log)
+  local f, n = style_features(log)
+  if not f or n < 5 then return nil, n end
+  local res = {}
+  for _, ch in ipairs(CHAMPS) do
+    local d2 = 0
+    for i = 1, 6 do d2 = d2 + (f[i] - ch.v[i]) ^ 2 end
+    local pct = math.max(0, math.floor(100 * (1 - math.sqrt(d2) / math.sqrt(6)) + 0.5))
+    res[#res + 1] = { key = ch.key, name = ch.name, pct = pct }
+  end
+  table.sort(res, function(a, b) return a.pct > b.pct end)
+  return res, n
+end
+
+-- итоговый блок: строки для файла разбора и текст для экрана
+local function style_summary(log)
+  local res, n = style_match(log)
+  if not res then return { T('champ.few') }, T('champ.few') end
+  local top = res[1]
+  local lines = { '', T('champ.title') .. ':', string.format(T('champ.like'), top.name, top.pct),
+    T('champ.' .. top.key), '', T('champ.top') }
+  for i = 1, 3 do
+    lines[#lines + 1] = '  ' .. res[i].name .. ' — ' .. res[i].pct .. '%'
+  end
+  local screen = T('champ.title') .. '\n' .. string.format(T('champ.like'), top.name, top.pct) .. '\n' .. T('champ.' .. top.key)
+  return lines, screen
+end
+
+-- экран итога: показывается после поражения или победы
+local RESULT = nil
+local function draw_result()
+  if not RESULT then return end
+  local t = love.timer.getTime() - RESULT.t0
+  if t > 8 then RESULT = nil return end
+  local W, H = love.graphics.getDimensions()
+  local a = math.min(1, t / 0.4, (8 - t) / 0.8)
+  love.graphics.push()
+  love.graphics.origin()
+  love.graphics.setFont(FONT)
+  love.graphics.setColor(0, 0, 0, 0.55 * a)
+  love.graphics.rectangle('fill', W * 0.5 - 330, H * 0.2 - 30, 660, 150, 8, 8)
+  love.graphics.setColor(1, 0.9, 0.4, a)
+  love.graphics.printf(RESULT.text, W * 0.5 - 300, H * 0.2, 600, 'center')
+  love.graphics.pop()
+end
+
 local orig_draw = love.draw
 love.draw = function(...)
   if orig_draw then orig_draw(...) end
   pcall(draw_badge)
+  pcall(draw_result)
 end
 
 -- ===== Журнал и хуки =====
@@ -355,7 +438,7 @@ hook('discard_cards_from_highlighted', function()
 end)
 
 -- ===== Разбор партии: файл с пояснениями и каждым ходом =====
-local function review()
+local function review(extra)
   local g = G.CHESS
   local counts = {}
   local lines = { T('s.review'), '', T('s.legend') }
@@ -372,6 +455,7 @@ local function review()
   for _, k in ipairs(ORDER) do
     lines[#lines + 1] = T('cls.' .. k) .. ': ' .. (counts[k] or 0)
   end
+  for _, l in ipairs(extra or {}) do lines[#lines + 1] = l end
   love.filesystem.write('chess_review.txt', table.concat(lines, '\n'))
 end
 
@@ -380,6 +464,34 @@ if orig_end_round then
   end_round = function(...)
     pcall(review)
     return orig_end_round(...)
+  end
+end
+
+
+-- ===== Конец партии: стиль по сравнению с чемпионами =====
+local function finish_run()
+  local g = G.CHESS
+  if not g or g.result_shown then return end
+  g.result_shown = true
+  local lines, screen = style_summary(g.log)
+  pcall(review, lines)
+  RESULT = { text = screen, t0 = love.timer.getTime() }
+  if CFG.debug then print('[chess] style: ' .. screen:gsub('\n', ' | ')) end
+end
+
+local orig_go = create_UIBox_game_over
+if orig_go then
+  create_UIBox_game_over = function(...)
+    pcall(finish_run)
+    return orig_go(...)
+  end
+end
+
+local orig_win = create_UIBox_win
+if orig_win then
+  create_UIBox_win = function(...)
+    pcall(finish_run)
+    return orig_win(...)
   end
 end
 

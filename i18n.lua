@@ -126,6 +126,48 @@ L.fr = {
   ['s.legend'] = 'Légende des symboles :', ['s.total'] = 'Coups au total', ['s.loadfail'] = 'sprites/police non chargés',
 }
 
+-- строки для итогового стиля партии (чемпионы)
+local EXTRA = {
+  en = {
+    ['champ.title'] = 'Your playing style', ['champ.like'] = 'You play most like %s (%d%%)',
+    ['champ.few'] = 'Too few moves to judge the style.', ['champ.top'] = 'Closest matches:',
+    ['champ.tal'] = 'Brilliant attacks and risky sacrifices; you love big, unexpected combinations.',
+    ['champ.karpov'] = 'Patient positional play; you win by accumulating small advantages.',
+    ['champ.kasparov'] = 'Dynamic and relentless; you keep pressure on every hand.',
+    ['champ.capablanca'] = 'Simplicity and clean technique; few risks, precise choices.',
+    ['champ.fischer'] = 'Ruthless precision and uncompromising choices; clear, sharp moves.',
+    ['champ.carlsen'] = 'Universal and flexible; strong in every phase, adapts to any situation.',
+    ['champ.petrosian'] = 'Defensive mastery; you rarely take risks and wait for the opponent to err.',
+    ['champ.alekhine'] = 'Aggressive combinations and deep attacks; you go for the biggest hands.',
+    ['champ.botvinnik'] = 'Scientific preparation; near-perfect accuracy and careful analysis.',
+    ['champ.morphy'] = 'Romantic attacking chess; fast, daring plays and surprising sacrifices.',
+  },
+  ru = {
+    ['champ.title'] = 'Ваш стиль игры', ['champ.like'] = 'Вы больше всего похожи на %s (%d%%)',
+    ['champ.few'] = 'Слишком мало ходов, чтобы определить стиль.', ['champ.top'] = 'Ближайшие совпадения:',
+    ['champ.tal'] = 'Блестящие атаки и рискованные жертвы; вы любите большие неожиданные комбинации.',
+    ['champ.karpov'] = 'Терпеливая позиционная игра; вы побеждаете, копя маленькие преимущества.',
+    ['champ.kasparov'] = 'Динамичная и неутомимая игра; давление на каждой руке.',
+    ['champ.capablanca'] = 'Простота и чистая техника; мало рисков, точный выбор.',
+    ['champ.fischer'] = 'Беспощадная точность и бескомпромиссные решения; ясные, острые ходы.',
+    ['champ.carlsen'] = 'Универсальность и гибкость; сильны в любой фазе, адаптируетесь к ситуации.',
+    ['champ.petrosian'] = 'Мастерство защиты; вы редко рискуете и ждёте ошибки соперника.',
+    ['champ.alekhine'] = 'Агрессивные комбинации и глубокие атаки; вы идёте за самыми большими руками.',
+    ['champ.botvinnik'] = 'Научный подход; почти идеальная точность и тщательный анализ.',
+    ['champ.morphy'] = 'Романтическая атакующая игра; быстрые, смелые ходы и неожиданные жертвы.',
+  },
+  de = { ['champ.title'] = 'Ihr Spielstil', ['champ.like'] = 'Sie spielen am ehesten wie %s (%d%%)',
+    ['champ.few'] = 'Zu wenige Züge für eine Einschätzung.', ['champ.top'] = 'Ähnlichste Spieler:' },
+  es = { ['champ.title'] = 'Su estilo de juego', ['champ.like'] = 'Juegas más como %s (%d%%)',
+    ['champ.few'] = 'Muy pocas jugadas para juzgar el estilo.', ['champ.top'] = 'Coincidencias más cercanas:' },
+  fr = { ['champ.title'] = 'Votre style de jeu', ['champ.like'] = 'Vous jouez le plus comme %s (%d%%)',
+    ['champ.few'] = 'Trop peu de coups pour juger le style.', ['champ.top'] = 'Correspondances les plus proches :' },
+}
+for lang, t in pairs(EXTRA) do
+  L[lang] = L[lang] or {}
+  for k, v in pairs(t) do L[lang][k] = v end
+end
+
 -- выбор языка: 'auto' берёт язык игры, иначе используется явно заданный
 local function pick(cfg_lang, game_lang)
   local code = cfg_lang
