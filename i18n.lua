@@ -168,6 +168,18 @@ for lang, t in pairs(EXTRA) do
   for k, v in pairs(t) do L[lang][k] = v end
 end
 
+-- синергия, любимые руки, джокеры и их редкость
+local EXTRA2 = {
+  en = { ['syn.line'] = 'synergy with jokers %+d%%', ['fav.title'] = 'Favorite hands:', ['fav.item'] = '%s (%d)',
+    ['joker.title'] = 'Jokers at the end:', ['rar.1'] = 'common', ['rar.2'] = 'uncommon', ['rar.3'] = 'rare', ['rar.4'] = 'legendary' },
+  ru = { ['syn.line'] = 'синергия с джокерами %+d%%', ['fav.title'] = 'Любимые руки:', ['fav.item'] = '%s (%d)',
+    ['joker.title'] = 'Джокеры в конце:', ['rar.1'] = 'обычный', ['rar.2'] = 'необычный', ['rar.3'] = 'редкий', ['rar.4'] = 'легендарный' },
+}
+for lang, tt in pairs(EXTRA2) do
+  L[lang] = L[lang] or {}
+  for k, v in pairs(tt) do L[lang][k] = v end
+end
+
 -- выбор языка: 'auto' берёт язык игры, иначе используется явно заданный
 local function pick(cfg_lang, game_lang)
   local code = cfg_lang

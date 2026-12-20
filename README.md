@@ -46,7 +46,18 @@ playful heuristic, not a real analysis of style.
 Each finished run (win or loss) adds one line to `chess_history.txt` in the save folder:
 date, ante, result, number of moves and the closest champion.
 
-## How moves are rated
+## How moves are rated (v1.5)
+
+Every played hand is compared with all possible hands from the current hand (1 to 5 cards).
+Each option is scored the way the game does: hand chips, chips of the scoring cards, times the
+hand multiplier, with the effects of your jokers included (a subset of common jokers is modelled).
+
+- **Grandmaster move** (`!!!!`): the played option is the unique best and beats the second-best by
+  at least `GM_RATIO` (2.5x) in `main.lua`, whatever the hand type.
+- **Joker synergy**: each played hand shows how much your jokers raise its score (e.g. +35%).
+- **Available discards** soften a blunder to a mistake: you could have rebuilt the hand.
+
+Jokers are rated by rarity (common to legendary), shown in the end-of-run report.
 
 Every played hand is compared against all possible hands from the current hand (1 to 5 cards).
 The score of each option is estimated as the game does: hand chips plus card values, times the

@@ -243,14 +243,71 @@ local function hook(name, pre)
   end
 end
 
--- оценка руки: очки как у игры (чипы руки + номиналы карт) * множитель руки
-local function est(cards)
-  local t = G.FUNCS.get_poker_hand_info(cards)
+-- ===== Джокеры: эффекты, учитываемые в оценке (упрощённые, как в tools/analyze.py) =====
+local FACE = { Jack = true, Queen = true, King = true }
+local EVEN = { ['2'] = true, ['4'] = true, ['6'] = true, ['8'] = true, ['10'] = true }
+local PAIRISH = { ['Pair'] = true, ['Two Pair'] = true, ['Full House'] = true, ['Three of a Kind'] = true, ['Four of a Kind'] = true }
+local TRIPS = { ['Three of a Kind'] = true, ['Full House'] = true, ['Four of a Kind'] = true }
+
+local function per_card(pred, chips, mult)
+  return function(ctx)
+    local k = 0
+    for _, c in ipairs(ctx.scoring) do if pred(c) then k = k + 1 end end
+    return (chips or 0) * k, (mult or 0) * k, 1
+  end
+end
+local function if_hand(set, chips, mult, x)
+  return function(ctx)
+    if set[ctx.hand] then return chips or 0, mult or 0, x or 1 end
+    return 0, 0, 1
+  end
+end
+local function suit(s) return function(c) return c.suit == s end end
+
+local JOKERS = {
+  ['Joker'] = function() return 0, 4, 1 end,
+  ['Greedy Joker'] = per_card(suit('Diamonds'), 0, 3),
+  ['Lusty Joker'] = per_card(suit('Hearts'), 0, 3),
+  ['Wrathful Joker'] = per_card(suit('Spades'), 0, 3),
+  ['Gluttonous Joker'] = per_card(suit('Clubs'), 0, 3),
+  ['Jolly Joker'] = if_hand(PAIRISH, 0, 8),
+  ['Zany Joker'] = if_hand(TRIPS, 0, 12),
+  ['Mad Joker'] = if_hand({ ['Two Pair'] = true, ['Full House'] = true }, 0, 10),
+  ['Crazy Joker'] = if_hand({ ['Straight'] = true, ['Straight Flush'] = true }, 0, 12),
+  ['Droll Joker'] = if_hand({ ['Flush'] = true, ['Straight Flush'] = true, ['Flush House'] = true, ['Flush Five'] = true }, 0, 10),
+  ['Sly Joker'] = if_hand(PAIRISH, 50, 0),
+  ['Wily Joker'] = if_hand(TRIPS, 100, 0),
+  ['Half Joker'] = function(ctx) return 0, (ctx.n <= 3) and 20 or 0, 1 end,
+  ['Scary Face'] = per_card(function(c) return FACE[c.rank] end, 30, 0),
+  ['Even Steven'] = per_card(function(c) return EVEN[c.rank] end, 0, 4),
+  ['Cavendish'] = function() return 0, 0, 3 end,
+}
+
+local function card_t_eval(c)
+  return { rank = c.base and c.base.value or '?', suit = c.base and c.base.suit or '?' }
+end
+
+-- оценка руки: очки как у игры (чипы руки + чипы scoring-карт) * множитель, с джокерами или без
+local function est(cards, use_j)
+  local t, _, _, scoring = G.FUNCS.get_poker_hand_info(cards)
   local hi = G.GAME.hands[t]
   if not hi then return 0, t end
-  local base = hi.chips or 0
-  for _, c in ipairs(cards) do base = base + ((c.base and c.base.nominal) or 0) end
-  return base * (hi.mult or 1), t
+  local sc = (scoring and #scoring > 0) and scoring or cards
+  local chips = hi.chips or 0
+  for _, c in ipairs(sc) do chips = chips + ((c.base and c.base.nominal) or 0) end
+  local mult, xm = hi.mult or 1, 1
+  if use_j and G.jokers and G.jokers.cards then
+    local ctx = { hand = t, scoring = {}, n = #cards }
+    for _, c in ipairs(sc) do ctx.scoring[#ctx.scoring + 1] = card_t_eval(c) end
+    for _, j in ipairs(G.jokers.cards) do
+      local f = JOKERS[j.ability and j.ability.name]
+      if f then
+        local ca, ma, x = f(ctx)
+        chips = chips + ca; mult = mult + ma; xm = xm * x
+      end
+    end
+  end
+  return chips * mult * xm, t
 end
 
 local BIG = { ['Flush Five'] = true, ['Flush House'] = true, ['Five of a Kind'] = true, ['Straight Flush'] = true }
@@ -270,37 +327,46 @@ local function each_combo(n, fn)
 end
 
 -- классификация сыгранного хода относительно всех возможных вариантов руки
+local GM_RATIO = 2.5   -- во сколько раз уникальный лучший ход должен превзойти второй, чтобы стать гроссмейстерским
+
 local function classify_play(sel)
   local hand = G.hand.cards
-  local ours_v, ours_t = est(sel)
-  local best, best_t, second = 0, nil, 0
-  local vals = {}
+  local ours_j, ours_t = est(sel, true)
+  local ours_n = est(sel, false)
+  local best_j, best_t, second_j, vals = 0, nil, 0, {}
   each_combo(#hand, function(ix)
     local cards = {}
     for _, i in ipairs(ix) do cards[#cards + 1] = hand[i] end
-    local v, t = est(cards)
-    vals[#vals + 1] = v
-    if v > best then second = best; best = v; best_t = t
-    elseif v > second and v < best then second = v end
+    local vj, tj = est(cards, true)
+    vals[#vals + 1] = vj
+    if vj > best_j then second_j = best_j; best_j = vj; best_t = tj
+    elseif vj > second_j and vj < best_j then second_j = vj end
   end)
-  if best <= 0 then return 'blunder', ours_t, 0 end
+  local syn = (ours_n > 0) and (ours_j / ours_n - 1) or nil
+  if best_j <= 0 then return 'blunder', ours_t, 0, syn end
+  local r = ours_j / best_j
   local good = 0
-  for _, v in ipairs(vals) do if v >= 0.5 * best then good = good + 1 end end
-  local r = ours_v / best
-  if ours_v >= best then
-    if second > 0 and best / second >= 3 and BIG[best_t] then return 'gm', ours_t, r end
-    if second > 0 and best / second >= 1.5 then return 'brilliant', ours_t, r end
-    if good == 1 then return 'forced', ours_t, r end
-    if second > 0 and best / second >= 1.15 then return 'sly', ours_t, r end
-    return 'best', ours_t, r
+  for _, v in ipairs(vals) do if v >= 0.5 * best_j then good = good + 1 end end
+  local discards = (G.GAME.current_round and G.GAME.current_round.discards_left) or 0
+  if ours_j >= best_j then
+    local unique = second_j < best_j
+    if unique and (second_j == 0 or best_j / second_j >= GM_RATIO) then return 'gm', ours_t, r, syn end
+    if second_j > 0 and best_j / second_j >= 1.5 then return 'brilliant', ours_t, r, syn end
+    if good == 1 then return 'forced', ours_t, r, syn end
+    if second_j > 0 and best_j / second_j >= 1.15 then return 'sly', ours_t, r, syn end
+    return 'best', ours_t, r, syn
   end
-  if r >= 0.95 then return 'excellent', ours_t, r end
-  if r >= 0.8 then return 'good', ours_t, r end
-  if r >= 0.6 then return 'fifty', ours_t, r end
-  if r >= 0.4 then return 'inaccuracy', ours_t, r end
-  if r >= 0.2 then return 'mistake', ours_t, r end
-  if BIG[best_t] then return 'missed', ours_t, r end
-  return 'blunder', ours_t, r
+  local cls
+  if r >= 0.95 then cls = 'excellent'
+  elseif r >= 0.8 then cls = 'good'
+  elseif r >= 0.6 then cls = 'fifty'
+  elseif r >= 0.4 then cls = 'inaccuracy'
+  elseif r >= 0.2 then cls = 'mistake'
+  elseif best_t and BIG[best_t] then cls = 'missed'
+  else cls = 'blunder' end
+  -- сброс был доступен: сильная ошибка смягчается до обычной (можно было перестроить руку)
+  if cls == 'blunder' and discards > 0 then cls = 'mistake' end
+  return cls, ours_t, r, syn
 end
 
 local function juice(cards, amount)
@@ -406,8 +472,12 @@ hook('play_cards_from_highlighted', function()
   local sel = G.hand and G.hand.highlighted
   if not sel or #sel == 0 then return end
   dump_state('play')
-  local cls, t, r = classify_play(sel)
-  record(cls, t .. ' (' .. #sel .. ')  ' .. string.format('%.2f', r))
+  local cls, t, r, syn = classify_play(sel)
+  local text = t .. ' (' .. #sel .. ')  ' .. string.format('%.2f', r)
+  if syn and math.abs(syn) >= 0.05 then
+    text = text .. '  ' .. string.format(T('syn.line'), math.floor(syn * 100 + 0.5))
+  end
+  record(cls, text)
   juice(sel, CLS[cls].sparkle and 0.5 or 0.25)
 end)
 
@@ -450,6 +520,25 @@ end
 
 
 -- ===== Конец партии: стиль по сравнению с чемпионами =====
+local function favorites()
+  local list = {}
+  for _, n in ipairs(HAND_NAMES) do
+    local h = G.GAME.hands and G.GAME.hands[n]
+    if h and (h.played or 0) > 0 then list[#list + 1] = { name = n, n = h.played } end
+  end
+  table.sort(list, function(a, b) return a.n > b.n end)
+  return list
+end
+
+local function joker_lines()
+  local out = {}
+  for _, j in ipairs((G.jokers and G.jokers.cards) or {}) do
+    local rar = j.config and j.config.center and j.config.center.rarity or 1
+    out[#out + 1] = (j.ability and j.ability.name or '?') .. ' (' .. T('rar.' .. rar) .. ')'
+  end
+  return out
+end
+
 local PENDING = nil   -- данные панели стиля для ближайшего окна итога
 
 local function style_data(log)
@@ -469,6 +558,20 @@ local function finish_run()
   if not g or g.result_shown then return end
   g.result_shown = true
   local lines = style_summary(g.log)
+  local fav = favorites()
+  if #fav > 0 then
+    lines[#lines + 1] = ''
+    lines[#lines + 1] = T('fav.title')
+    for i = 1, math.min(3, #fav) do
+      lines[#lines + 1] = '  ' .. string.format(T('fav.item'), fav[i].name, fav[i].n)
+    end
+  end
+  local jl = joker_lines()
+  if #jl > 0 then
+    lines[#lines + 1] = ''
+    lines[#lines + 1] = T('joker.title')
+    for _, l in ipairs(jl) do lines[#lines + 1] = '  ' .. l end
+  end
   pcall(review, lines)
   -- история всех партий: одна строка на партию, файл сохраняется между запусками
   pcall(function()
@@ -477,7 +580,7 @@ local function finish_run()
     local ante = (G.GAME.round_resets and G.GAME.round_resets.ante) or 0
     local result = G.GAME.won and 'win' or 'loss'
     local line = os.date('%Y-%m-%d %H:%M') .. ' | ante ' .. ante .. ' | ' .. result
-      .. ' | moves ' .. g.ply .. ' | ' .. champ
+      .. ' | moves ' .. g.ply .. ' | ' .. champ .. ' | fav ' .. ((favorites()[1] and favorites()[1].name) or '-')
     local old_hist = love.filesystem.read('chess_history.txt') or ''
     love.filesystem.write('chess_history.txt', old_hist .. line .. '\n')
   end)
