@@ -11,6 +11,10 @@ local function load_lua(name)
   return chunk and chunk() or nil
 end
 local CFG = load_lua('config.lua') or {}
+if CFG.enabled == false then
+  print('[chess] выключен в config.lua (enabled = false)')
+  return
+end
 local I18N = load_lua('i18n.lua') or { L = { en = {} }, pick = function() return 'en' end }
 local LANG = I18N.pick(CFG.language, G.SETTINGS and G.SETTINGS.language)
 local STR = I18N.L[LANG] or {}
